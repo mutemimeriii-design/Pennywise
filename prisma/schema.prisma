@@ -1,0 +1,89 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../server/src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum TransactionSource {
+  MANUAL
+  MPESA
+  PAYPAL
+  BANK
+  OTHER
+}
+
+enum TransactionStatus {
+  CONFIRMED
+  NEEDS_REVIEW
+}
+model User {
+  id           String        @id @default(uuid()) @db.Uuid
+ name String @default("Pennywise User")
+  email        String        @unique
+  passwordHash String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  transactions Transaction[]
+  categories   Category[]
+  budgets      Budget[]
+}
+
+model Category {
+  id           String        @id @default(uuid()) @db.Uuid
+  name         String
+  userId       String        @db.Uuid
+  createdAt    DateTime      @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgets      Budget[]
+
+  @@unique([userId, name])
+}
+
+model Transaction {
+  id                String            @id @default(uuid()) @db.Uuid
+  title             String
+  amount            Decimal           @db.Decimal(12, 2)
+  type              TransactionType
+  date              DateTime          @db.Date
+  source            TransactionSource @default(MANUAL)
+  externalReference String?
+  status            TransactionStatus @default(CONFIRMED)
+  userId            String            @db.Uuid
+  categoryId        String            @db.Uuid
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category          Category          @relation(fields: [categoryId], references: [id])
+
+  @@unique([userId, source, externalReference])
+  @@index([userId, date])
+}
+
+model Budget {
+  id         String    @id @default(uuid()) @db.Uuid
+  amount     Decimal   @db.Decimal(12, 2)
+  month      DateTime  @db.Date
+  userId     String    @db.Uuid
+  categoryId String?   @db.Uuid
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   Category? @relation(fields: [categoryId], references: [id])
+
+  @@index([userId, month])
+}
