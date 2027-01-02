@@ -15,9 +15,17 @@ if (!JWT_SECRET) {
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, 'Name must have at least 2 characters'),
+  nickname: z.string().trim().optional(),
+  preferredName: z.enum(['FULL_NAME', 'NICKNAME']).default('FULL_NAME'),
   email: z.string().trim().email('Enter a valid email address'),
   password: z.string().min(8, 'Password must have at least 8 characters'),
-})
+}).refine(
+  (data) => data.preferredName !== 'NICKNAME' || !!data.nickname,
+  {
+    message: 'A nickname is required when choosing nickname preference',
+    path: ['nickname'],
+  }
+)
 
 router.post('/register', async (req, res) => {
   try {
@@ -130,10 +138,12 @@ res.cookie('pennywise_token', token, {
 
 return res.status(200).json({
   message: 'Login successful',
-  user: {
-    id: user.id,
-    name: user.name,
-    email: user.email,
+ user: {
+  id: user.id,
+  name: user.name,
+  nickname: user.nickname,
+  preferredName: user.preferredName,
+  email: user.email,
   },
 })
   } catch (error) {
@@ -145,28 +155,80 @@ return res.status(200).json({
   }
 })
 // LOGOUT
-router.post('/logout', (_req, res) => {
-  res.clearCookie('pennywise_token', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-  })
 
-  return res.status(200).json({
-    message: 'Logged out successfully',
-  })
-})
-// GET CURRENT USER
-router.get('/me', authenticate, async (req, res) => {
+router.post('/register', async (req, res) => {
   try {
-    const user = await prisma.user.findUnique({
-      where: {
-        id: req.userId,
+    const parsed = registerSchema.safeParse(req.body)
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: 'Invalid registration details',
+        errors: parsed.error.flatten(),
+      })
+    }
+
+    const {
+      name,
+      nickname,
+      preferredName,
+      email,
+      password,
+    } = parsed.data
+
+    const normalizedEmail = email.toLowerCase()
+
+    const existingUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    })
+
+    if (existingUser) {
+      return res.status(409).json({
+        message: 'An account with this email already exists',
+      })
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12)
+
+    const user = await prisma.user.create({
+      data: {
+        name,
+        nickname: nickname || null,
+        preferredName,
+        email: normalizedEmail,
+        passwordHash,
       },
       select: {
         id: true,
         name: true,
+        nickname: true,
+        preferredName: true,
+        email: true,
+        createdAt: true,
+      },
+    })
+
+    return res.status(201).json({
+      message: 'Account created successfully',
+      user,
+    })
+  } catch (error) {
+    console.error('Registration error:', error)
+
+    return res.status(500).json({
+      message: 'Could not create account',
+    })
+  }
+})
+
+router.get('/me', authenticate, async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.userId },
+      select: {
+        id: true,
+        name: true,
+        nickname: true,
+        preferredName: true,
         email: true,
       },
     })
@@ -179,11 +241,12 @@ router.get('/me', authenticate, async (req, res) => {
 
     return res.status(200).json({ user })
   } catch (error) {
-    console.error('Session verification error:', error)
+    console.error('Session check error:', error)
 
     return res.status(500).json({
       message: 'Could not verify session',
     })
   }
 })
+
 export default router

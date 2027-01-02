@@ -624,10 +624,6 @@ export type EnumTransactionSourceFieldUpdateOperationsInput = {
   set?: $Enums.TransactionSource
 }
 
-export type NullableStringFieldUpdateOperationsInput = {
-  set?: string | null
-}
-
 export type EnumTransactionStatusFieldUpdateOperationsInput = {
   set?: $Enums.TransactionStatus
 }

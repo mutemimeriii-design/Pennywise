@@ -16,6 +16,7 @@ import {
 import StatCard from '../components/StatCard'
 import DashboardLayout from '../layouts/DashboardLayout'
 import '../styles/dashboard.css'
+import type { AuthUser } from './auth'
 
 interface TransactionInput {
   title: string
@@ -29,7 +30,7 @@ interface Transaction extends TransactionInput {
   id: string
 }
 
-function Dashboard() {
+function Dashboard({ user }: { user: AuthUser }) {
   const [showModal, setShowModal] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [transactionToDelete, setTransactionToDelete] = useState<string | null>(null)
@@ -39,7 +40,9 @@ function Dashboard() {
 useEffect(() => {
   const fetchTransactions = async () => {
     try {
-      const response = await fetch('http://localhost:4000/api/transactions')
+      const response = await fetch('http://localhost:4000/api/transactions', {
+  credentials: 'include',
+})
 
       if (!response.ok) {
         throw new Error('Failed to fetch transactions')
@@ -99,6 +102,7 @@ useEffect(() => {
         : 'http://localhost:4000/api/transactions',
       {
         method: isEditing ? 'PUT' : 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },
@@ -140,7 +144,13 @@ const handleDeleteTransaction = (id: string) => {
     <DashboardLayout>
       <div className="dashboard-header">
         <div>
-          <p className="welcome-text">WELCOME BACK 👋</p>
+          <p className="welcome-text">
+  WELCOME BACK, {
+    user.preferredName === 'NICKNAME' && user.nickname
+      ? user.nickname
+      : user.name
+  } 👋
+</p>
           <h1>Your finances, at a glance.</h1>
           <p className="dashboard-subtitle">
             Here's what's happening with your money today.
@@ -378,12 +388,10 @@ const handleDeleteTransaction = (id: string) => {
     if (!transactionToDelete) return
 
     try {
-      const response = await fetch(
-        `http://localhost:4000/api/transactions/${transactionToDelete}`,
-        {
-          method: 'DELETE',
-        }
-      )
+      const response = await fetch(`http://localhost:4000/api/transactions/${transactionToDelete}`, {
+  method: 'DELETE',
+  credentials: 'include',
+})
 
       if (!response.ok) {
         throw new Error('Failed to delete transaction')
